@@ -8,9 +8,12 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 require_cmds kubectl
 
+# Released MetalLB tag to install; override from the environment.
+METALLB_VERSION="${METALLB_VERSION:-v0.16.2}"
+
 set -x
 
-kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/main/config/manifests/metallb-native.yaml --wait
+kubectl apply -f "https://raw.githubusercontent.com/metallb/metallb/${METALLB_VERSION}/config/manifests/metallb-native.yaml" --wait
 
 PODS_NR=$(kubectl get pods -l app=metallb -n metallb-system | grep -c Running || true)
 

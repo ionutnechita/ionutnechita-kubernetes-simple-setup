@@ -8,8 +8,12 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 require_cmds helm
 
+# metrics-server chart version to install (chart 3.14.0 ships
+# metrics-server 0.9.0); override from the environment.
+METRICS_SERVER_CHART_VERSION="${METRICS_SERVER_CHART_VERSION:-3.14.0}"
+
 set -x
 
 helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server
 helm repo update
-helm install metrics-server metrics-server/metrics-server --set args="{--kubelet-insecure-tls}" -n kube-system
+helm install metrics-server metrics-server/metrics-server --version "$METRICS_SERVER_CHART_VERSION" --set args="{--kubelet-insecure-tls}" -n kube-system

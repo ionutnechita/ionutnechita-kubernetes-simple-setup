@@ -196,8 +196,10 @@ helm lint --strict jenkins-helm jenkins-agent-helm
   last release and gets no further bug or security fixes. It still works for
   a local sandbox, but a Gateway API implementation is the long-term
   replacement.
-- The pinned versions were checked by rendering and schema-validating the
-  manifests and charts, not by installing them on a live cluster.
+- The scripts for ingress-nginx, MetalLB, the address pool, metrics-server
+  and Jenkins were run on a live cluster (kind 0.33.0, Kubernetes 1.37.0)
+  with the pinned versions. Harbor and the Jenkins agent were only rendered
+  and schema-validated, not installed.
 - `kind-config.yaml` configures the registry through the containerd
   `io.containerd.grpc.v1.cri` registry mirror settings. Newer containerd
   releases deprecate this form, so the Harbor mirror configuration may need

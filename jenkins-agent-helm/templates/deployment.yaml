@@ -23,17 +23,17 @@ spec:
         imagePullPolicy: Always
         args:
         - -workDir
-        - "{{ .Values.agent.workingDir }}"
+        - {{ .Values.agent.workingDir | quote }}
         - -url
-        - "{{ .Values.agent.jenkinsUrl }}"
+        - {{ .Values.agent.jenkinsUrl | quote }}
         - -secret
-        - "{{ .Values.agent.secret }}"
+        - {{ .Values.agent.secret | quote }}
         - -name
-        - "{{ .Values.agent.name }}"
+        - {{ .Values.agent.name | quote }}
         - -webSocket
         volumeMounts:
         - name: workspace
-          mountPath: {{ .Values.agent.workingDir }}
+          mountPath: {{ .Values.agent.workingDir | quote }}
         - name: docker-socket
           mountPath: /var/run/docker.sock
       volumes:

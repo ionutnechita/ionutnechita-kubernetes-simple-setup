@@ -29,9 +29,9 @@ spec:
         - name: JENKINS_OPTS
           value: "--prefix=/jenkins"
         - name: JENKINS_USER
-          value: {{ .Values.controller.adminUser }}
+          value: {{ .Values.controller.adminUser | quote }}
         - name: JENKINS_PASS
-          value: {{ .Values.controller.adminPassword }}
+          value: {{ .Values.controller.adminPassword | quote }}
         volumeMounts:
         - name: jenkins-home
           mountPath: /var/jenkins_home

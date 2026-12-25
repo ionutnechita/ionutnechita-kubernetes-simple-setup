@@ -9,7 +9,9 @@ initImage:
 
 agent:
   name: "jenkins-agent"
-  jenkinsUrl: "jenkins-jenkins.default.svc.cluster.local"
+  # Root URL of the Jenkins controller. The default matches the Service of
+  # a "jenkins" release of the jenkins-helm chart in the default namespace.
+  jenkinsUrl: "http://jenkins-jenkins.default.svc.cluster.local/jenkins/"
   secret: ""
   workingDir: "/home/jenkins/agent"
   labels: "docker linux"

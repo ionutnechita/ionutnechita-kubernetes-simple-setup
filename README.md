@@ -1,0 +1,206 @@
+# kubernetes-simple-setup
+
+Shell scripts and Helm charts that stand up a small local Kubernetes
+environment on one machine with [kind](https://kind.sigs.k8s.io/): a two-node
+cluster with an ingress controller, a load balancer, Jenkins with one agent,
+a Harbor registry and metrics-server.
+
+This is a development sandbox. It uses fixed default passwords, plain HTTP
+and a privileged Docker socket mount. Do not expose it to a network you do
+not trust.
+
+## What gets installed
+
+| Component | Source | Version | Namespace |
+|-----------|--------|---------|-----------|
+| kind cluster (1 control plane, 1 worker) | `kind-config.yaml` | node image of the installed kind | - |
+| ingress-nginx | upstream kind manifest | `controller-v1.15.1` | `ingress-nginx` |
+| MetalLB | upstream native manifest | `v0.16.2` | `metallb-system` |
+| metrics-server | `metrics-server/metrics-server` chart | chart `3.14.0` (app 0.9.0) | `kube-system` |
+| Jenkins controller | local chart `jenkins-helm` | image `jenkins/jenkins:2.580.3-lts` | `default` |
+| Harbor | `harbor/harbor` chart | chart `1.20.0` (Harbor 2.16.0) | `default` |
+| Jenkins agent | local chart `jenkins-agent-helm` | image `ionutnechitaintel/inbound-agent:bookworm-plus` | `default` |
+
+The versions are pinned in the scripts and chart values. The script
+variables (`INGRESS_NGINX_VERSION`, `METALLB_VERSION`,
+`METRICS_SERVER_CHART_VERSION`, `HARBOR_CHART_VERSION`) can be overridden
+from the environment, for example:
+
+```sh
+HARBOR_CHART_VERSION=1.19.5 ./harbor-install.sh
+```
+
+## Prerequisites
+
+- Linux host with Docker (kind runs the nodes as Docker containers, and
+  `loadbalancer-pooladdress-install.sh` calls `docker network inspect`)
+- [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation)
+- [kubectl](https://kubernetes.io/docs/tasks/tools/)
+- [helm](https://helm.sh/docs/intro/install/) (the charts lint and render
+  with Helm 3.22 and Helm 4.3)
+- Permission to create `/localdisk` on the host (usually root)
+- Host ports 80, 443, 8080, 5000 and 50000 free
+- A hosts entry so that `harbor.local` resolves to the machine, for example
+  `127.0.0.1 harbor.local` in `/etc/hosts`
+
+`./check-prerequisites.sh` verifies that `docker`, `kind`, `kubectl` and
+`helm` are on `PATH`. Every script also checks the tools it needs itself and
+stops with a message when one is missing.
+
+On NixOS: install `kubectl`, `k9s`, `kind` and `helm`, and set
+`networking.firewall.enable = false;` (or open the ports listed above).
+
+## Installation
+
+Run the scripts in this order. Each one stops at the first failing command.
+
+```sh
+./check-prerequisites.sh
+sudo ./path-install.sh
+./kind-cluster-create.sh
+./ingress-nginx-install.sh
+./loadbalancer-metallb-install.sh
+./loadbalancer-pooladdress-install.sh
+./metric-server-install.sh
+./jenkins-install.sh
+./harbor-install.sh
+./harbor-host-bind-all-change.sh
+./jenkins-agent-install.sh        # needs an agent secret, see below
+```
+
+| Script | What it does |
+|--------|--------------|
+| `check-prerequisites.sh` | Checks that docker, kind, kubectl and helm are installed. |
+| `path-install.sh` | Creates `/localdisk/external` and `/localdisk/external-worker` on the host. |
+| `kind-cluster-create.sh` | Creates the cluster described in `kind-config.yaml`. |
+| `ingress-nginx-install.sh` | Applies the ingress-nginx manifest for kind and waits for the controller. |
+| `loadbalancer-metallb-install.sh` | Applies the MetalLB manifest and waits for the controller and speakers. |
+| `loadbalancer-pooladdress-install.sh` | Reads the IPv4 subnet of the `kind` Docker network, writes `metallb-config.yaml` with the pool `<a>.<b>.255.200-<a>.<b>.255.250` plus an L2 advertisement, and applies it. Assumes a /16 subnet. |
+| `metric-server-install.sh` | Installs metrics-server with `--kubelet-insecure-tls` (kind kubelets use self-signed certificates). |
+| `jenkins-install.sh` | Installs the `jenkins-helm` chart as release `jenkins`. |
+| `harbor-install.sh` | Installs Harbor with `harbor/values.yaml`. |
+| `harbor-host-bind-all-change.sh` | Removes the `localhost` host from the Harbor ingress rule so Harbor answers on any host name. A later `helm upgrade` of Harbor puts the host back; run the script again. |
+| `jenkins-agent-install.sh` | Installs the `jenkins-agent-helm` chart as release `jenkins-agent`. |
+| `kind-cluster-delete.sh` | Deletes the cluster. |
+
+`loadbalancer-pooladdress-install.sh` rewrites the tracked
+`metallb-config.yaml`; the committed copy holds the range for the usual
+`172.18.0.0/16` kind network.
+
+### Connecting the Jenkins agent
+
+The agent secret belongs to one Jenkins controller, so the value committed
+in `jenkins-agent-helm/custom-values.yaml` only works with the Jenkins home
+it was created in. For a fresh Jenkins:
+
+1. Open Jenkins, go to *Manage Jenkins > Nodes* and create a permanent agent
+   named `jenkins-agent` with remote root `/home/jenkins/agent`.
+2. Copy the secret shown on the agent's page.
+3. Install the agent with the secret, and optionally the controller URL:
+
+   ```sh
+   JENKINS_AGENT_SECRET=<secret> \
+   JENKINS_AGENT_URL=http://jenkins-jenkins.default.svc.cluster.local/jenkins/ \
+   ./jenkins-agent-install.sh
+   ```
+
+Without these variables the values from `custom-values.yaml` are used.
+
+## Access
+
+| Service | URL | Default credentials |
+|---------|-----|---------------------|
+| Jenkins | `http://localhost/jenkins` | see below |
+| Harbor | `http://harbor.local` (after `harbor-host-bind-all-change.sh`) or `http://localhost` | `admin` / `Harbor12345` |
+
+All credentials here are defaults for a local-only installation; change
+them before using the environment for anything else.
+
+- Harbor: `Harbor12345` is Harbor's well-known default admin password. It
+  is set in `harbor/values.yaml` and repeated in `kind-config.yaml`, where
+  it lets containerd on the nodes pull from `harbor.local`.
+- Jenkins: `jenkins-helm/values.yaml` defines `admin` / `jenkins123` and
+  passes them to the container as `JENKINS_USER` and `JENKINS_PASS`. The
+  stock `jenkins/jenkins` image does not read these variables, so a fresh
+  Jenkins home still starts with the setup wizard; get the initial password
+  with:
+
+  ```sh
+  kubectl exec deploy/jenkins-jenkins -- cat /var/jenkins_home/secrets/initialAdminPassword
+  ```
+
+## Host paths and ports
+
+Host paths:
+
+| Host path | Mounted in | Used for |
+|-----------|------------|----------|
+| `/localdisk/external` | control-plane node at `/external` | hostPath volumes of pods on the control plane; unused by default, because ordinary pods are scheduled on the worker |
+| `/localdisk/external-worker` | worker node at `/external` | Jenkins home (`jenkins-volume`, 20Gi PV) and agent workspace (`jenkins-agent-volume`, 60Gi PV) |
+| `/var/run/docker.sock` | worker node, and from there the Jenkins agent pod | lets Jenkins jobs run Docker builds on the host daemon |
+
+The data under `/localdisk` survives deleting the cluster. Harbor does not
+use it: its volumes come from the default kind storage class and are lost
+with the cluster. An init job in
+each chart creates the volume directory and makes it world-writable
+(`chmod -R 777`).
+
+Host ports, all bound on `0.0.0.0` and forwarded to the control-plane node:
+
+| Port | Use |
+|------|-----|
+| 80 | ingress-nginx HTTP (Jenkins, Harbor) |
+| 443 | ingress-nginx HTTPS |
+| 8080, 5000, 50000 | mapped by `kind-config.yaml`; nothing installed by this repository listens on them |
+
+## Local charts
+
+Both charts are linted and rendered with `helm lint` and `helm template`.
+Useful values:
+
+- `jenkins-helm`: `image.*`, `controller.ingress.enabled`,
+  `controller.ingress.ingressClassName`, `persistence.enabled`,
+  `persistence.size`. Jenkins is served under the `/jenkins` prefix.
+- `jenkins-agent-helm`: `image.*`, `agent.name`, `agent.jenkinsUrl`,
+  `agent.secret`, `agent.workingDir`, `persistence.*`.
+
+With `persistence.enabled=false` the charts use an `emptyDir` instead of the
+host directory.
+
+## Teardown
+
+```sh
+./kind-cluster-delete.sh
+sudo rm -rf /localdisk/external /localdisk/external-worker   # optional: also delete Jenkins data
+```
+
+To remove a single component instead, use `helm uninstall <release>`
+(`jenkins`, `jenkins-agent`, `harbor`, `metrics-server -n kube-system`) or
+`kubectl delete -f` with the manifest URL the install script applied.
+
+## Known limitations
+
+- **ingress-nginx is retired.** The upstream project stopped maintenance in
+  March 2026 and its repository is archived; `controller-v1.15.1` is the
+  last release and gets no further bug or security fixes. It still works for
+  a local sandbox, but a Gateway API implementation is the long-term
+  replacement.
+- The pinned versions were checked by rendering and schema-validating the
+  manifests and charts, not by installing them on a live cluster.
+- `kind-config.yaml` configures the registry through the containerd
+  `io.containerd.grpc.v1.cri` registry mirror settings. Newer containerd
+  releases deprecate this form, so the Harbor mirror configuration may need
+  updating for the kind version in use.
+- The Jenkins agent mounts the host Docker socket, which gives Jenkins jobs
+  root-equivalent access to the host.
+- The agent Deployment references an image pull secret named
+  `harbor-secret` that nothing in this repository creates. Kubernetes
+  ignores a missing pull secret for public images.
+- `harbor/values.yaml` still has `chartmuseum` and `notary` settings; recent
+  Harbor charts no longer ship these components and ignore the keys.
+- The `controller.adminUser`, `controller.adminPassword` and
+  `controller.ingress.hostName` values of `jenkins-helm` have no effect on
+  the stock Jenkins image or the rendered ingress.
+- The install scripts use `helm install`, so running one a second time
+  fails with "cannot re-use a name"; uninstall the release first.
+- Everything is served over plain HTTP with default passwords.

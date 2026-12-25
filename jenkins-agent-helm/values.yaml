@@ -1,3 +1,12 @@
+image:
+  repository: ionutnechitaintel/inbound-agent
+  tag: "bookworm-plus"
+
+# Image of the pre-install job that prepares the host directory.
+initImage:
+  repository: busybox
+  tag: "1.38.0"
+
 agent:
   name: "jenkins-agent"
   jenkinsUrl: "jenkins-jenkins.default.svc.cluster.local"

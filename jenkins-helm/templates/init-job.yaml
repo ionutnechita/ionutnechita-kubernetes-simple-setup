@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
       - name: volume-permissions
-        image: busybox
+        image: "{{ .Values.initImage.repository }}:{{ .Values.initImage.tag }}"
         command:
         - /bin/sh
         - -c

@@ -38,8 +38,12 @@ spec:
           mountPath: /var/run/docker.sock
       volumes:
       - name: workspace
+        {{- if .Values.persistence.enabled }}
         persistentVolumeClaim:
           claimName: {{ .Release.Name }}-agent-pvc
+        {{- else }}
+        emptyDir: {}
+        {{- end }}
       - name: docker-socket
         hostPath:
           path: /var/run/docker.sock

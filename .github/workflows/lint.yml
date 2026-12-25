@@ -1,0 +1,36 @@
+name: Lint
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check shell syntax
+        run: |
+          for script in *.sh; do
+            bash -n "$script"
+          done
+      - name: Run shellcheck
+        run: shellcheck -x ./*.sh
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint and render the local charts
+        run: |
+          helm version --short
+          for chart in jenkins-helm jenkins-agent-helm; do
+            helm lint --strict "$chart"
+            helm template test "$chart" > /dev/null
+            helm template test "$chart" --set persistence.enabled=false > /dev/null
+          done
+          helm template jenkins-agent jenkins-agent-helm \
+            -f jenkins-agent-helm/custom-values.yaml > /dev/null

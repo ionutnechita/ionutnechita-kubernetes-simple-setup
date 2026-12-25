@@ -11,6 +11,13 @@ require_cmds kubectl
 # Released ingress-nginx tag to install; override from the environment.
 INGRESS_NGINX_VERSION="${INGRESS_NGINX_VERSION:-controller-v1.15.1}"
 
+# How long to wait for the ingress controller to become ready.
+ROLLOUT_TIMEOUT="${ROLLOUT_TIMEOUT:-300s}"
+
 set -x
 
 kubectl apply -f "https://raw.githubusercontent.com/kubernetes/ingress-nginx/${INGRESS_NGINX_VERSION}/deploy/static/provider/kind/deploy.yaml"
+
+# Later installs create Ingress objects, which the controller's admission
+# webhook rejects until the controller is up.
+kubectl rollout status deployment/ingress-nginx-controller -n ingress-nginx --timeout="$ROLLOUT_TIMEOUT"

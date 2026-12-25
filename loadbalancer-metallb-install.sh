@@ -11,14 +11,13 @@ require_cmds kubectl
 # Released MetalLB tag to install; override from the environment.
 METALLB_VERSION="${METALLB_VERSION:-v0.16.2}"
 
+# How long to wait for the MetalLB workloads to become ready.
+ROLLOUT_TIMEOUT="${ROLLOUT_TIMEOUT:-300s}"
+
 set -x
 
-kubectl apply -f "https://raw.githubusercontent.com/metallb/metallb/${METALLB_VERSION}/config/manifests/metallb-native.yaml" --wait
+kubectl apply -f "https://raw.githubusercontent.com/metallb/metallb/${METALLB_VERSION}/config/manifests/metallb-native.yaml"
 
-PODS_NR=$(kubectl get pods -l app=metallb -n metallb-system | grep -c Running || true)
-
-while [ "$PODS_NR" -ne 3 ]
-do
- sleep 15
- PODS_NR=$(kubectl get pods -l app=metallb -n metallb-system | grep -c Running || true)
-done
+# The manifest creates the controller Deployment and the speaker DaemonSet.
+kubectl rollout status deployment/controller -n metallb-system --timeout="$ROLLOUT_TIMEOUT"
+kubectl rollout status daemonset/speaker -n metallb-system --timeout="$ROLLOUT_TIMEOUT"

@@ -73,7 +73,7 @@ sudo ./path-install.sh
 | `check-prerequisites.sh` | Checks that docker, kind, kubectl and helm are installed. |
 | `path-install.sh` | Creates `/localdisk/external` and `/localdisk/external-worker` on the host. |
 | `kind-cluster-create.sh` | Creates the cluster described in `kind-config.yaml`. |
-| `ingress-nginx-install.sh` | Applies the ingress-nginx manifest for kind and waits for the controller. |
+| `ingress-nginx-install.sh` | Applies the ingress-nginx manifest for kind, pins the controller to the control-plane node (the one with host ports 80 and 443) and waits for it. |
 | `loadbalancer-metallb-install.sh` | Applies the MetalLB manifest and waits for the controller and speakers. |
 | `loadbalancer-pooladdress-install.sh` | Reads the IPv4 subnet of the `kind` Docker network, writes `metallb-config.yaml` with the pool `<a>.<b>.255.200-<a>.<b>.255.250` plus an L2 advertisement, and applies it. Assumes a /16 subnet. |
 | `metric-server-install.sh` | Installs metrics-server with `--kubelet-insecure-tls` (kind kubelets use self-signed certificates). |
@@ -177,6 +177,17 @@ sudo rm -rf /localdisk/external /localdisk/external-worker   # optional: also de
 To remove a single component instead, use `helm uninstall <release>`
 (`jenkins`, `jenkins-agent`, `harbor`, `metrics-server -n kube-system`) or
 `kubectl delete -f` with the manifest URL the install script applied.
+
+## Checks
+
+The `Lint` GitHub Actions workflow runs `bash -n` and `shellcheck` on the
+scripts and `helm lint` / `helm template` on the two local charts. The same
+checks can be run locally:
+
+```sh
+shellcheck -x ./*.sh
+helm lint --strict jenkins-helm jenkins-agent-helm
+```
 
 ## Known limitations
 

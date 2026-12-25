@@ -1,6 +1,16 @@
-#!/usr/bin/env -S bash -x
+#!/usr/bin/env bash
 
-NETWORK_SELECTOR=$(docker network inspect -f '{{.IPAM.Config}}' kind  | grep 172. | awk '{ print $1 }' | cut -d{ -f2- | cut -d. -f2)
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+# shellcheck source=common.sh
+. ./common.sh
+
+require_cmds docker kubectl
+
+set -x
+
+NETWORK_SELECTOR=$(docker network inspect -f '{{.IPAM.Config}}' kind  | grep 172. | awk '{ print $1 }' | cut -d'{' -f2- | cut -d. -f2)
 
 cat <<EOF >metallb-config.yaml
 apiVersion: metallb.io/v1beta1

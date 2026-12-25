@@ -1,4 +1,4 @@
 
 
 NIXOS: networking.firewall.enable = false;
-       install kubectl k9s kind
+       install kubectl k9s kind helm

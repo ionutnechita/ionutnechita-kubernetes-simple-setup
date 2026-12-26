@@ -26,6 +26,17 @@ AGENT_CHECK_SECONDS=$((10#$AGENT_CHECK_SECONDS))
 # and/or JENKINS_AGENT_URL to override jenkins-agent-helm/custom-values.yaml
 # without editing it.
 
+# A line break inside a quoted YAML string is read as a space, so such a
+# value would reach the agent changed; no secret or URL has one, or a tab.
+for name in JENKINS_AGENT_SECRET JENKINS_AGENT_URL; do
+  case "${!name:-}" in
+    *[[:cntrl:]]*)
+      echo "error: $name contains a line break or another control character" >&2
+      exit 1
+      ;;
+  esac
+done
+
 # yaml_string VALUE - VALUE as a double-quoted YAML string.
 yaml_string() {
   local value=$1

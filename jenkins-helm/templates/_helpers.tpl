@@ -8,9 +8,14 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
-URL prefix Jenkins is served under, without a trailing slash; empty when
-Jenkins is served at the root.
+URL prefix Jenkins is served under, with a leading and without a trailing
+slash, whichever way the value is written ("jenkins", "/jenkins/"); empty
+when Jenkins is served at the root ("" or "/").
 */}}
 {{- define "jenkins.prefix" -}}
-{{- .Values.controller.prefix | default "" | trimSuffix "/" -}}
+{{- $prefix := .Values.controller.prefix | default "" | toString | trimSuffix "/" -}}
+{{- if and $prefix (not (hasPrefix "/" $prefix)) -}}
+{{- $prefix = printf "/%s" $prefix -}}
+{{- end -}}
+{{- $prefix -}}
 {{- end }}

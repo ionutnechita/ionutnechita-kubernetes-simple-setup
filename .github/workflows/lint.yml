@@ -34,6 +34,23 @@ jobs:
           done
           helm template jenkins-agent jenkins-agent-helm \
             -f jenkins-agent-helm/custom-values.yaml > /dev/null
+      - name: Check that the Jenkins URL prefix is normalised
+        # The ingress path, the probes and --prefix must agree and start
+        # with a slash however controller.prefix is written.
+        shell: bash
+        run: |
+          for prefix in /ci /ci/ ci ci/; do
+            out=$(helm template test jenkins-helm --set-string "controller.prefix=$prefix")
+            grep -qx '      - path: /ci' <<<"$out"
+            grep -qx '          value: "--prefix=/ci"' <<<"$out"
+            [ "$(grep -cx '            path: /ci/login' <<<"$out")" -eq 2 ]
+          done
+          for prefix in "" /; do
+            out=$(helm template test jenkins-helm --set-string "controller.prefix=$prefix")
+            grep -qx '      - path: /' <<<"$out"
+            grep -qx '          value: ""' <<<"$out"
+            [ "$(grep -cx '            path: /login' <<<"$out")" -eq 2 ]
+          done
       - name: Install kubeconform
         env:
           # Pinned release and the checksum of its linux-amd64 archive.

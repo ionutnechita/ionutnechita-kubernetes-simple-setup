@@ -12,8 +12,9 @@ require_cmds helm kubectl
 # check. Refuse anything else before the install changes the cluster.
 AGENT_CHECK_SECONDS="${AGENT_CHECK_SECONDS:-90}"
 case "$AGENT_CHECK_SECONDS" in
-  "" | *[!0-9]*)
-    echo "error: AGENT_CHECK_SECONDS must be a whole number of seconds (0 skips the check), got '${AGENT_CHECK_SECONDS}'" >&2
+  # More than nine digits would overflow the arithmetic further down.
+  "" | *[!0-9]* | ??????????*)
+    echo "error: AGENT_CHECK_SECONDS must be a whole number of seconds with at most nine digits (0 skips the check), got '${AGENT_CHECK_SECONDS}'" >&2
     exit 1
     ;;
 esac

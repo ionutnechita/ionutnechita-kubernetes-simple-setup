@@ -6,7 +6,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 # shellcheck source=common.sh
 . ./common.sh
 
-require_cmds helm
+require_cmds helm kubectl
 
 # The agent secret is specific to one Jenkins controller: copy it from the
 # agent's page in Jenkins (Manage Jenkins > Nodes). Set JENKINS_AGENT_SECRET
@@ -24,3 +24,99 @@ fi
 # a new secret.
 echo "+ helm upgrade --install jenkins-agent jenkins-agent-helm"
 helm upgrade --install jenkins-agent jenkins-agent-helm -f jenkins-agent-helm/custom-values.yaml --wait ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+
+# The agent has no port or health file a probe could check, so the pod
+# counts as ready the moment its container starts and --wait above succeeds
+# even when the agent cannot work with Jenkins. Watch the pod for a while
+# instead. The agent logs "Connected" once the controller has accepted it
+# and "Terminated" when the connection is closed again. A refused secret or
+# an unreachable URL makes it exit, so the container restarts; a controller
+# that drops the agent after the handshake (for example over a Java version
+# mismatch) makes it reconnect in a loop without ever restarting.
+AGENT_CHECK_SECONDS="${AGENT_CHECK_SECONDS:-90}"
+AGENT_SELECTOR="app=jenkins-agent"
+
+# agent_field JSONPATH - a field of the newest agent pod, empty if none.
+agent_field() {
+  kubectl get pods -l "$AGENT_SELECTOR" --sort-by=.metadata.creationTimestamp \
+    -o "jsonpath={.items[-1:].$1}" 2>/dev/null || true
+}
+
+# agent_log POD [--previous] - the log without the stack frames of Java
+# exceptions. kubectl reports a log that is already gone on stdout.
+agent_log() {
+  { kubectl logs "$@" 2>/dev/null || true; } |
+    { grep -v -e '^[[:space:]]*at ' -e '^unable to retrieve container logs' || true; }
+}
+
+agent_failed() {
+  local pod log
+  pod=$(agent_field metadata.name)
+  echo "error: $1" >&2
+  if [ -z "$pod" ]; then
+    echo "No pod with the label $AGENT_SELECTOR exists." >&2
+    exit 1
+  fi
+  kubectl get pod "$pod" >&2 || true
+  # After a restart the reason may be in the log of the container that
+  # exited before the current one.
+  log=$(
+    agent_log "$pod" --previous
+    agent_log "$pod"
+  )
+  echo "--- last lines of the agent log (pod $pod) ---" >&2
+  tail -n 25 <<<"$log" >&2
+  cat >&2 <<'EOT'
+--- what to check ---
+- "Response code was not 101: 400" or "... 403": no agent with this name
+  exists in this Jenkins, or the secret is not the one of that agent.
+  Create the agent in Jenkins (Manage Jenkins > Nodes) and pass its secret
+  in JENKINS_AGENT_SECRET.
+- "Connection failed", "UnresolvedAddressException", "Connection refused"
+  or "404": the URL is wrong or Jenkins is not up. Check JENKINS_AGENT_URL,
+  including the URL prefix.
+- "UnsupportedClassVersionError" after "Connected": the Java in the agent
+  image is older than this Jenkins accepts. Use an agent image with a newer
+  Java (image.repository and image.tag of jenkins-agent-helm).
+EOT
+  exit 1
+}
+
+echo "Waiting up to ${AGENT_CHECK_SECONDS}s for the agent to connect to Jenkins"
+deadline=$((SECONDS + AGENT_CHECK_SECONDS))
+connected_checks=0
+while :; do
+  pod=$(agent_field metadata.name)
+  restarts=$(agent_field 'status.containerStatuses[0].restartCount')
+  if [ "${restarts:-0}" -gt 0 ]; then
+    agent_failed "the agent container has restarted ${restarts} time(s)"
+  fi
+
+  # Whichever of the two messages came last tells the current state.
+  state=""
+  if [ -n "$pod" ]; then
+    state=$(agent_log "$pod" |
+      awk '/INFO: Connected/ { s = "connected" } /INFO: Terminated/ { s = "terminated" } END { print s }')
+  fi
+  case "$state" in
+    connected)
+      # Three checks in a row: the connection has held for ten seconds.
+      connected_checks=$((connected_checks + 1))
+      if [ "$connected_checks" -ge 3 ]; then
+        echo "The agent is connected to Jenkins (pod $pod)."
+        exit 0
+      fi
+      ;;
+    terminated)
+      agent_failed "Jenkins accepted the agent and then closed the connection"
+      ;;
+    *)
+      connected_checks=0
+      ;;
+  esac
+
+  if [ "$SECONDS" -ge "$deadline" ]; then
+    agent_failed "the agent did not connect to Jenkins within ${AGENT_CHECK_SECONDS}s"
+  fi
+  sleep 5
+done

@@ -65,6 +65,31 @@ agent_log() {
     { grep -v -e '^[[:space:]]*at ' -e '^unable to retrieve container logs' || true; }
 }
 
+# agent_secret POD - the secret the pod's agent was started with, taken from
+# the container arguments; empty if it cannot be read.
+agent_secret() {
+  { kubectl get pod "$1" \
+    -o 'jsonpath={range .spec.containers[0].args[*]}{@}{"\n"}{end}' 2>/dev/null || true; } |
+    awk 'previous == "-secret" { print; exit } { previous = $0 }'
+}
+
+# redact SECRET - copy stdin to stdout with every occurrence of SECRET
+# replaced. The agent prints its options, the secret among them, when it
+# rejects its command line. The secret is passed to awk in the environment,
+# which unlike an argument other users cannot see.
+redact() {
+  REDACT="$1" awk '
+    BEGIN { secret = ENVIRON["REDACT"] }
+    {
+      line = ""
+      while (length(secret) > 0 && (at = index($0, secret)) > 0) {
+        line = line substr($0, 1, at - 1) "<secret>"
+        $0 = substr($0, at + length(secret))
+      }
+      print line $0
+    }'
+}
+
 agent_failed() {
   local pod log
   pod=$(agent_field metadata.name)
@@ -84,7 +109,7 @@ agent_failed() {
     agent_log "$pod"
   )
   echo "--- last lines of the agent log (pod $pod) ---" >&2
-  tail -n 25 <<<"$log" >&2
+  tail -n 25 <<<"$log" | redact "$(agent_secret "$pod")" >&2
   cat >&2 <<'EOT'
 --- what to check ---
 - "Response code was not 101: 400" or "... 403": no agent with this name

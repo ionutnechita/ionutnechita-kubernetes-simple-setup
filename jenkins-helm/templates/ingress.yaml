@@ -11,7 +11,7 @@ spec:
   - host:
     http:
       paths:
-      - path: /jenkins
+      - path: {{ include "jenkins.prefix" . | default "/" }}
         pathType: Prefix
         backend:
           service:

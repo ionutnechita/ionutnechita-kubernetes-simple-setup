@@ -27,7 +27,7 @@ spec:
           protocol: TCP
         env:
         - name: JENKINS_OPTS
-          value: "--prefix=/jenkins"
+          value: {{ with include "jenkins.prefix" . }}{{ printf "--prefix=%s" . | quote }}{{ else }}""{{ end }}
         - name: JENKINS_USER
           value: {{ .Values.controller.adminUser | quote }}
         - name: JENKINS_PASS

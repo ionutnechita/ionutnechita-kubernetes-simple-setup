@@ -160,9 +160,11 @@ Host ports, all bound on `0.0.0.0` and forwarded to the control-plane node:
 Both charts are linted and rendered with `helm lint` and `helm template`.
 Useful values:
 
-- `jenkins-helm`: `image.*`, `controller.ingress.enabled`,
-  `controller.ingress.ingressClassName`, `persistence.enabled`,
-  `persistence.size`. Jenkins is served under the `/jenkins` prefix.
+- `jenkins-helm`: `image.*`, `controller.prefix`,
+  `controller.ingress.enabled`, `controller.ingress.ingressClassName`,
+  `persistence.enabled`, `persistence.size`. Jenkins is served under the
+  `controller.prefix` path, `/jenkins` by default; the agent URL has to
+  follow a change of the prefix.
 - `jenkins-agent-helm`: `image.*`, `agent.name`, `agent.jenkinsUrl`,
   `agent.secret`, `agent.workingDir`, `persistence.*`.
 

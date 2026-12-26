@@ -10,6 +10,9 @@ initImage:
 controller:
   adminUser: "admin"
   adminPassword: "jenkins123"
+  # URL prefix Jenkins is served under: passed to Jenkins as --prefix and
+  # used as the ingress path. Set it to "" to serve Jenkins at the root.
+  prefix: "/jenkins"
   serviceType: ClusterIP
   ingress:
     enabled: true

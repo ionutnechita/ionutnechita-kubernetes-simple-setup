@@ -22,6 +22,17 @@ controller:
   servicePort: 80
   containerPortM: 50000
   servicePortM: 50000
+  # Probes on <prefix>/login. Only the timing is set here; the request
+  # itself comes from the chart. Set a probe to null to leave it out.
+  # The startup probe allows 5 minutes (60 x 5 s) for the first boot.
+  startupProbe:
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 60
+  readinessProbe:
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
 persistence:
   enabled: true
   storageClass: "standard"

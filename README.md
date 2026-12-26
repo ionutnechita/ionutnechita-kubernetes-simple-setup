@@ -165,6 +165,10 @@ Useful values:
   `persistence.enabled`, `persistence.size`. Jenkins is served under the
   `controller.prefix` path, `/jenkins` by default; the agent URL has to
   follow a change of the prefix.
+  The pod has a startup and a readiness probe on `<prefix>/login`, so
+  `helm install --wait` returns only once Jenkins answers; their timing is
+  under `controller.startupProbe` and `controller.readinessProbe` (the
+  default allows 5 minutes for the first boot).
 - `jenkins-agent-helm`: `image.*`, `agent.name`, `agent.jenkinsUrl`,
   `agent.secret`, `agent.workingDir`, `persistence.*`.
 

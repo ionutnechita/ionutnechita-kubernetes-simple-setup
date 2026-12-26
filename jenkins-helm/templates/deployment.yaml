@@ -32,6 +32,25 @@ spec:
           value: {{ .Values.controller.adminUser | quote }}
         - name: JENKINS_PASS
           value: {{ .Values.controller.adminPassword | quote }}
+        # Jenkins answers 503 on every page while it starts and 200 on the
+        # login page once it is up. The startup probe covers the slow first
+        # boot; after it the readiness probe takes the pod out of the
+        # Service whenever Jenkins stops answering. No liveness probe:
+        # restarting a busy controller makes things worse.
+        {{- with .Values.controller.startupProbe }}
+        startupProbe:
+          httpGet:
+            path: {{ include "jenkins.prefix" $ }}/login
+            port: http
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .Values.controller.readinessProbe }}
+        readinessProbe:
+          httpGet:
+            path: {{ include "jenkins.prefix" $ }}/login
+            port: http
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         volumeMounts:
         - name: jenkins-home
           mountPath: /var/jenkins_home

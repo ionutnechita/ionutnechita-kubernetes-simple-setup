@@ -133,7 +133,7 @@ redact() {
 }
 
 agent_failed() {
-  local pod log
+  local pod log secret
   pod=$(agent_field metadata.name)
   echo "error: $1" >&2
   if [ -z "$pod" ]; then
@@ -150,8 +150,18 @@ agent_failed() {
     agent_log "$pod" --previous
     agent_log "$pod"
   )
-  echo "--- last lines of the agent log (pod $pod) ---" >&2
-  tail -n 25 <<<"$log" | redact "$(agent_secret "$pod")" >&2
+  # The log may hold the secret, which has to be known to be blanked out.
+  secret=$(agent_secret "$pod")
+  if [ -z "$secret" ]; then
+    secret=${JENKINS_AGENT_SECRET:-}
+  fi
+  if [ -n "$secret" ]; then
+    echo "--- last lines of the agent log (pod $pod) ---" >&2
+    tail -n 25 <<<"$log" | redact "$secret" >&2
+  else
+    echo "The agent log is not shown: the secret could not be read from the pod, so it" >&2
+    echo "cannot be blanked out of the log. See \"kubectl logs $pod\"." >&2
+  fi
   cat >&2 <<'EOT'
 --- what to check ---
 - "Response code was not 101: 400" or "... 403": no agent with this name

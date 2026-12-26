@@ -81,6 +81,7 @@ sudo ./path-install.sh
 ./jenkins-install.sh
 ./harbor-install.sh
 ./harbor-host-bind-all-change.sh
+./harbor-node-hosts-install.sh
 ./jenkins-agent-install.sh        # needs an agent secret, see below
 ```
 
@@ -96,6 +97,7 @@ sudo ./path-install.sh
 | `jenkins-install.sh` | Installs or upgrades the `jenkins-helm` chart as release `jenkins` and waits until Jenkins answers on its login page (up to 10 minutes). |
 | `harbor-install.sh` | Installs or upgrades Harbor with `harbor/values.yaml`. |
 | `harbor-host-bind-all-change.sh` | Removes the `localhost` host from the Harbor ingress rule so Harbor answers on any host name. A later `helm upgrade` of Harbor puts the host back; run the script again. |
+| `harbor-node-hosts-install.sh` | Adds `harbor.local` to `/etc/hosts` on every node, pointing at the node with the ingress controller, so that the nodes can pull images from Harbor (see [Pushing and pulling images](#pushing-and-pulling-images)). Run it again after the node containers were restarted. |
 | `jenkins-agent-install.sh` | Installs or upgrades the `jenkins-agent-helm` chart as release `jenkins-agent`, then watches the agent pod for up to 90 seconds (`AGENT_CHECK_SECONDS`; `0` skips the check) and fails with the end of the agent log when the agent does not stay connected to Jenkins. Run it again to change the secret or URL. |
 | `kind-cluster-delete.sh` | Deletes the cluster. |
 
@@ -132,6 +134,36 @@ has started, also while the agent restarts over a refused secret. The
 script therefore reads the pod's restart count and log after the install.
 It succeeds once the agent has logged `Connected` and kept the connection
 for ten seconds, and otherwise prints the last log lines and what to check.
+
+### Pushing and pulling images
+
+Harbor is reached through the ingress controller on port 80 of the machine,
+over plain HTTP. From the machine itself the registry name `localhost`
+needs no configuration, because Docker accepts plain HTTP from `localhost`:
+
+```sh
+docker login localhost                      # admin and the password under Access
+docker tag busybox:1.37 localhost/library/busybox:1.37
+docker push localhost/library/busybox:1.37
+docker pull localhost/library/busybox:1.37
+```
+
+To use the name `harbor.local` with Docker instead, the hosts entry from the
+prerequisites and `"insecure-registries": ["harbor.local"]` in
+`/etc/docker/daemon.json` are needed, and `harbor-host-bind-all-change.sh`
+must have been run.
+
+Inside the cluster the same image is `harbor.local/library/busybox:1.37`.
+`kind-config.yaml` gives containerd on the nodes the plain-HTTP endpoint and
+the admin credentials for that name, so private projects can be pulled
+without an image pull secret, but the nodes cannot resolve the name by
+themselves. Two scripts make it work:
+
+- `harbor-host-bind-all-change.sh` lets Harbor answer to `harbor.local`, and
+- `harbor-node-hosts-install.sh` adds the name to `/etc/hosts` on the nodes.
+
+Without the second one a pod with such an image stays in `ImagePullBackOff`
+with `lookup harbor.local ... i/o timeout`.
 
 ## Access
 
@@ -256,8 +288,14 @@ kubeconform -strict -summary -ignore-missing-schemas metallb-config.yaml
   were run, twice each, on a single-node cluster of the same versions with
   ingress-nginx: all Harbor pods became ready, the portal answered through
   the ingress, and `/v2/` answered 401 without and 200 with the default
-  admin credentials. Pushing and pulling images, and the containerd mirror
-  settings of `kind-config.yaml`, were not tried.
+  admin credentials. On a two-node cluster of the same versions (containerd
+  2.3.4) an image was pushed with Docker through `localhost`, into the
+  public `library` project and into a private project, and pulled by pods
+  as `harbor.local/...` after `harbor-node-hosts-install.sh`; this also
+  worked after a second run of `harbor-install.sh` and after
+  `helm uninstall harbor` followed by a new install. Docker with the name
+  `harbor.local` and `insecure-registries` was not tried, and the Jenkins
+  scripts were not run again.
 - **The default agent image does not work with the default Jenkins.**
   `ionutnechitaintel/inbound-agent:bookworm-plus` runs Java 17, and
   Jenkins `2.580.3-lts` only accepts agents with Java 21 or newer: with a
@@ -268,9 +306,11 @@ kubeconform -strict -summary -ignore-missing-schemas metallb-config.yaml
   `image.tag` the agent came online in the same test; that image lacks
   whatever the `bookworm-plus` image adds.
 - `kind-config.yaml` configures the registry through the containerd
-  `io.containerd.grpc.v1.cri` registry mirror settings. Newer containerd
-  releases deprecate this form, so the Harbor mirror configuration may need
-  updating for the kind version in use.
+  `io.containerd.grpc.v1.cri` registry mirror settings. containerd 2.3.4,
+  which kind 0.33.0 ships, still applies them but warns that they are
+  deprecated and will be removed in containerd 2.4 in favour of
+  `config_path`; a kind release with that containerd needs the Harbor
+  settings rewritten.
 - The Jenkins agent mounts the host Docker socket, which gives Jenkins jobs
   root-equivalent access to the host.
 - The agent Deployment references an image pull secret named

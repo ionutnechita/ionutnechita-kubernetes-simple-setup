@@ -250,7 +250,12 @@ sudo rm -rf /localdisk/external /localdisk/external-worker   # optional: also de
 
 To remove a single component instead, use `helm uninstall <release>`
 (`jenkins`, `jenkins-agent`, `harbor`, `metrics-server -n kube-system`) or
-`kubectl delete -f` with the manifest URL the install script applied.
+`kubectl delete --ignore-not-found -f` with the manifest URL the install
+script applied; without `--ignore-not-found` the command fails for
+ingress-nginx, whose manifest lists two jobs that are already gone. The
+install script can be run again afterwards. `helm uninstall harbor` keeps
+Harbor's volume claims, and with them the pushed images, for the next
+install; `kubectl delete pvc` removes them.
 
 ## Checks
 

@@ -104,7 +104,9 @@ it was created in. For a fresh Jenkins:
    ./jenkins-agent-install.sh
    ```
 
-Without these variables the values from `custom-values.yaml` are used.
+Without these variables the values from `custom-values.yaml` are used. The
+URL there is the in-cluster Service of the `jenkins` release in the `default`
+namespace, which is what `jenkins-install.sh` creates.
 
 ## Access
 

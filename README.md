@@ -83,7 +83,7 @@ sudo ./path-install.sh
 | `jenkins-install.sh` | Installs or upgrades the `jenkins-helm` chart as release `jenkins` and waits until Jenkins answers on its login page (up to 10 minutes). |
 | `harbor-install.sh` | Installs or upgrades Harbor with `harbor/values.yaml`. |
 | `harbor-host-bind-all-change.sh` | Removes the `localhost` host from the Harbor ingress rule so Harbor answers on any host name. A later `helm upgrade` of Harbor puts the host back; run the script again. |
-| `jenkins-agent-install.sh` | Installs or upgrades the `jenkins-agent-helm` chart as release `jenkins-agent`, then watches the agent pod for up to 90 seconds (`AGENT_CHECK_SECONDS`) and fails with the end of the agent log when the agent does not stay connected to Jenkins. Run it again to change the secret or URL. |
+| `jenkins-agent-install.sh` | Installs or upgrades the `jenkins-agent-helm` chart as release `jenkins-agent`, then watches the agent pod for up to 90 seconds (`AGENT_CHECK_SECONDS`; `0` skips the check) and fails with the end of the agent log when the agent does not stay connected to Jenkins. Run it again to change the secret or URL. |
 | `kind-cluster-delete.sh` | Deletes the cluster. |
 
 `loadbalancer-pooladdress-install.sh` rewrites the tracked

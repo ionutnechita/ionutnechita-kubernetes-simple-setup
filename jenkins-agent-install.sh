@@ -8,6 +8,18 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 require_cmds helm kubectl
 
+# How long to watch the agent after the install, in seconds; 0 skips the
+# check. Refuse anything else before the install changes the cluster.
+AGENT_CHECK_SECONDS="${AGENT_CHECK_SECONDS:-90}"
+case "$AGENT_CHECK_SECONDS" in
+  "" | *[!0-9]*)
+    echo "error: AGENT_CHECK_SECONDS must be a whole number of seconds (0 skips the check), got '${AGENT_CHECK_SECONDS}'" >&2
+    exit 1
+    ;;
+esac
+# A value such as 010 would be read as octal further down.
+AGENT_CHECK_SECONDS=$((10#$AGENT_CHECK_SECONDS))
+
 # The agent secret is specific to one Jenkins controller: copy it from the
 # agent's page in Jenkins (Manage Jenkins > Nodes). Set JENKINS_AGENT_SECRET
 # and/or JENKINS_AGENT_URL to override jenkins-agent-helm/custom-values.yaml
@@ -33,8 +45,12 @@ helm upgrade --install jenkins-agent jenkins-agent-helm -f jenkins-agent-helm/cu
 # an unreachable URL makes it exit, so the container restarts; a controller
 # that drops the agent after the handshake (for example over a Java version
 # mismatch) makes it reconnect in a loop without ever restarting.
-AGENT_CHECK_SECONDS="${AGENT_CHECK_SECONDS:-90}"
 AGENT_SELECTOR="app=jenkins-agent"
+
+if [ "$AGENT_CHECK_SECONDS" -eq 0 ]; then
+  echo "AGENT_CHECK_SECONDS=0: not checking whether the agent connects to Jenkins"
+  exit 0
+fi
 
 # agent_field JSONPATH - a field of the newest agent pod, empty if none.
 agent_field() {
@@ -54,7 +70,10 @@ agent_failed() {
   pod=$(agent_field metadata.name)
   echo "error: $1" >&2
   if [ -z "$pod" ]; then
-    echo "No pod with the label $AGENT_SELECTOR exists." >&2
+    # Without a pod name either there is no pod or kubectl cannot reach
+    # the cluster; let kubectl say which.
+    echo "No pod with the label $AGENT_SELECTOR was found:" >&2
+    kubectl get pods -l "$AGENT_SELECTOR" >&2 || true
     exit 1
   fi
   kubectl get pod "$pod" >&2 || true
@@ -115,7 +134,9 @@ while :; do
       ;;
   esac
 
-  if [ "$SECONDS" -ge "$deadline" ]; then
+  # A connection that is being confirmed gets its remaining checks even
+  # when the time is up.
+  if [ "$state" != connected ] && [ "$SECONDS" -ge "$deadline" ]; then
     agent_failed "the agent did not connect to Jenkins within ${AGENT_CHECK_SECONDS}s"
   fi
   sleep 5

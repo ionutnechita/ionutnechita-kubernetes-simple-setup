@@ -192,12 +192,19 @@ To remove a single component instead, use `helm uninstall <release>`
 ## Checks
 
 The `Lint` GitHub Actions workflow runs `bash -n` and `shellcheck` on the
-scripts and `helm lint` / `helm template` on the two local charts. The same
-checks can be run locally:
+scripts, `helm lint` / `helm template` on the two local charts, and
+[kubeconform](https://github.com/yannh/kubeconform) `-strict` on the rendered
+manifests, which rejects unknown or misspelled fields. The MetalLB resources
+in `metallb-config.yaml` are custom resources without a published schema, so
+kubeconform only checks that the file parses. The same checks can be run
+locally:
 
 ```sh
 shellcheck -x ./*.sh
 helm lint --strict jenkins-helm jenkins-agent-helm
+helm template test jenkins-helm | kubeconform -strict -summary -kubernetes-version 1.37.0 -
+helm template test jenkins-agent-helm | kubeconform -strict -summary -kubernetes-version 1.37.0 -
+kubeconform -strict -summary -ignore-missing-schemas metallb-config.yaml
 ```
 
 ## Known limitations

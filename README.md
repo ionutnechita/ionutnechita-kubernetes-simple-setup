@@ -251,8 +251,13 @@ kubeconform -strict -summary -ignore-missing-schemas metallb-config.yaml
   metrics-server scripts were also run a second time. The agent pod reaches
   the controller through the in-cluster URL, but against a fresh Jenkins the
   committed secret is refused (WebSocket handshake answered with 400) until
-  the agent is created in Jenkins and its secret is passed in. Harbor was
-  only rendered and schema-validated, not installed.
+  the agent is created in Jenkins and its secret is passed in.
+  `harbor-install.sh` (chart 1.20.0) and `harbor-host-bind-all-change.sh`
+  were run, twice each, on a single-node cluster of the same versions with
+  ingress-nginx: all Harbor pods became ready, the portal answered through
+  the ingress, and `/v2/` answered 401 without and 200 with the default
+  admin credentials. Pushing and pulling images, and the containerd mirror
+  settings of `kind-config.yaml`, were not tried.
 - **The default agent image does not work with the default Jenkins.**
   `ionutnechitaintel/inbound-agent:bookworm-plus` runs Java 17, and
   Jenkins `2.580.3-lts` only accepts agents with Java 21 or newer: with a

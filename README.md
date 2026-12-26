@@ -57,6 +57,19 @@ Apart from `kind-cluster-create.sh`, a script can be run again: the Helm
 based ones use `helm upgrade --install`, which installs a release or updates
 the existing one in place, and the others use `kubectl apply`.
 
+The Helm based scripts (`metric-server-install.sh`, `jenkins-install.sh`,
+`harbor-install.sh`, `jenkins-agent-install.sh`) pass `--reset-values`, so
+every run ends with the configuration described here: the chart's values
+plus the values file or settings of the script. A value changed by hand
+with `helm upgrade --set ...` is therefore gone after the next run of the
+script. To keep an override, give it to the script, which passes its
+arguments on to `helm upgrade`, and give it again on every run:
+
+```sh
+./jenkins-install.sh --set controller.prefix=/ci
+./harbor-install.sh -f my-harbor-values.yaml
+```
+
 ```sh
 ./check-prerequisites.sh
 sudo ./path-install.sh

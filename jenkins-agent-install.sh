@@ -50,14 +50,18 @@ agent_overrides() {
 }
 
 # "upgrade --install" makes the script safe to run again, for example with
-# a new secret. The overrides reach helm on its standard input ("-f -") and
+# a new secret, and --reset-values makes every run start from the values of
+# the chart plus custom-values.yaml, whatever an earlier upgrade set.
+# Arguments of this script are passed on to helm, for example
+# --set image.tag=...; do not pass the secret that way.
+# The overrides reach helm on its standard input ("-f -") and
 # not as --set arguments: a command line can be read by every user of the
 # machine (ps) while helm runs, and the secret must not appear there.
 # Tracing stays off so that it is not echoed either.
 echo "+ helm upgrade --install jenkins-agent jenkins-agent-helm"
 agent_overrides |
   helm upgrade --install jenkins-agent jenkins-agent-helm \
-    -f jenkins-agent-helm/custom-values.yaml -f - --wait
+    --reset-values -f jenkins-agent-helm/custom-values.yaml -f - --wait "$@"
 
 # The agent has no port or health file a probe could check, so the pod
 # counts as ready the moment its container starts and --wait above succeeds

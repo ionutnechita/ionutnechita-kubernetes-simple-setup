@@ -16,5 +16,8 @@ set -x
 
 helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server
 helm repo update
-# "upgrade --install" makes the script safe to run again.
-helm upgrade --install metrics-server metrics-server/metrics-server --version "$METRICS_SERVER_CHART_VERSION" --set args="{--kubelet-insecure-tls}" -n kube-system
+# "upgrade --install" makes the script safe to run again, and
+# --reset-values makes every run start from the values of the chart,
+# whatever an earlier upgrade set. Arguments of this script are passed on
+# to helm, for example --set or -f.
+helm upgrade --install metrics-server metrics-server/metrics-server --version "$METRICS_SERVER_CHART_VERSION" --reset-values --set args="{--kubelet-insecure-tls}" -n kube-system "$@"

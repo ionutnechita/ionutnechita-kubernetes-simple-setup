@@ -172,6 +172,15 @@ with the cluster. An init job in
 each chart creates the volume directory and makes it world-writable
 (`chmod -R 777`).
 
+When that job fails, for example because the host directory is not
+writable, `helm` gives up at its timeout with
+`failed pre-install: ... timed out waiting for the condition` and leaves the
+job (`jenkins-init-permissions` or `jenkins-agent-init-permissions`) behind.
+Its log tells why: `kubectl logs job/jenkins-init-permissions`. The next
+Helm run deletes the job before it creates a new one, so
+`jenkins-install.sh` and `jenkins-agent-install.sh` print the last lines of
+that log first when they find such a job.
+
 Host ports, all bound on `0.0.0.0` and forwarded to the control-plane node:
 
 | Port | Use |

@@ -49,6 +49,10 @@ agent_overrides() {
   fi
 }
 
+# The log of a failed init job would be lost with the job that helm
+# deletes before it creates the new one.
+report_leftover_job jenkins-agent-init-permissions
+
 # "upgrade --install" makes the script safe to run again, for example with
 # a new secret, and --reset-values makes every run start from the values of
 # the chart plus custom-values.yaml, whatever an earlier upgrade set.

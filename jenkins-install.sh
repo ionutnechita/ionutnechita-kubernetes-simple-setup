@@ -8,6 +8,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 require_cmds helm
 
+# The log of a failed init job would be lost with the job that helm
+# deletes before it creates the new one.
+report_leftover_job jenkins-init-permissions
+
 set -x
 
 # "upgrade --install" installs the release or, when it already exists,

@@ -229,6 +229,15 @@ kubeconform -strict -summary -ignore-missing-schemas metallb-config.yaml
   committed secret is refused (WebSocket handshake answered with 400) until
   the agent is created in Jenkins and its secret is passed in. Harbor was
   only rendered and schema-validated, not installed.
+- **The default agent image does not work with the default Jenkins.**
+  `ionutnechitaintel/inbound-agent:bookworm-plus` runs Java 17, and
+  Jenkins `2.580.3-lts` only accepts agents with Java 21 or newer: with a
+  valid secret the agent connects, fails with
+  `UnsupportedClassVersionError` and is disconnected again, every ten
+  seconds. `jenkins-agent-install.sh` reports this as a failure. With
+  `jenkins/inbound-agent:latest-jdk21` in `image.repository` and
+  `image.tag` the agent came online in the same test; that image lacks
+  whatever the `bookworm-plus` image adds.
 - `kind-config.yaml` configures the registry through the containerd
   `io.containerd.grpc.v1.cri` registry mirror settings. Newer containerd
   releases deprecate this form, so the Harbor mirror configuration may need

@@ -7,6 +7,10 @@ metadata:
     {{- include "jenkins.labels" . | nindent 4 }}
 spec:
   replicas: 1
+  # A rolling update would start the new Jenkins while the old one still
+  # runs on the same home directory. Stop the old pod first.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: jenkins

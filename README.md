@@ -53,6 +53,9 @@ On NixOS: install `kubectl`, `k9s`, `kind` and `helm`, and set
 ## Installation
 
 Run the scripts in this order. Each one stops at the first failing command.
+Apart from `kind-cluster-create.sh`, a script can be run again: the Helm
+based ones use `helm upgrade --install`, which installs a release or updates
+the existing one in place, and the others use `kubectl apply`.
 
 ```sh
 ./check-prerequisites.sh
@@ -76,11 +79,11 @@ sudo ./path-install.sh
 | `ingress-nginx-install.sh` | Applies the ingress-nginx manifest for kind, pins the controller to the control-plane node (the one with host ports 80 and 443) and waits for it. |
 | `loadbalancer-metallb-install.sh` | Applies the MetalLB manifest and waits for the controller and speakers. |
 | `loadbalancer-pooladdress-install.sh` | Reads the IPv4 subnet of the `kind` Docker network, writes `metallb-config.yaml` with the pool `<a>.<b>.255.200-<a>.<b>.255.250` plus an L2 advertisement, and applies it. Assumes a /16 subnet. |
-| `metric-server-install.sh` | Installs metrics-server with `--kubelet-insecure-tls` (kind kubelets use self-signed certificates). |
-| `jenkins-install.sh` | Installs the `jenkins-helm` chart as release `jenkins`. |
-| `harbor-install.sh` | Installs Harbor with `harbor/values.yaml`. |
+| `metric-server-install.sh` | Installs or upgrades metrics-server with `--kubelet-insecure-tls` (kind kubelets use self-signed certificates). |
+| `jenkins-install.sh` | Installs or upgrades the `jenkins-helm` chart as release `jenkins` and waits until Jenkins answers on its login page (up to 10 minutes). |
+| `harbor-install.sh` | Installs or upgrades Harbor with `harbor/values.yaml`. |
 | `harbor-host-bind-all-change.sh` | Removes the `localhost` host from the Harbor ingress rule so Harbor answers on any host name. A later `helm upgrade` of Harbor puts the host back; run the script again. |
-| `jenkins-agent-install.sh` | Installs the `jenkins-agent-helm` chart as release `jenkins-agent`. |
+| `jenkins-agent-install.sh` | Installs or upgrades the `jenkins-agent-helm` chart as release `jenkins-agent`; run it again to change the secret or URL. |
 | `kind-cluster-delete.sh` | Deletes the cluster. |
 
 `loadbalancer-pooladdress-install.sh` rewrites the tracked
@@ -222,6 +225,4 @@ helm lint --strict jenkins-helm jenkins-agent-helm
 - The `controller.adminUser`, `controller.adminPassword` and
   `controller.ingress.hostName` values of `jenkins-helm` have no effect on
   the stock Jenkins image or the rendered ingress.
-- The install scripts use `helm install`, so running one a second time
-  fails with "cannot re-use a name"; uninstall the release first.
 - Everything is served over plain HTTP with default passwords.

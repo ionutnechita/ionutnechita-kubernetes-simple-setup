@@ -16,4 +16,7 @@ set -x
 
 helm repo add harbor https://helm.goharbor.io
 helm repo update
-helm install harbor harbor/harbor --version "$HARBOR_CHART_VERSION" -f harbor/values.yaml --wait
+# "upgrade --install" makes the script safe to run again. An upgrade
+# restores the ingress host that harbor-host-bind-all-change.sh removes;
+# run that script again afterwards.
+helm upgrade --install harbor harbor/harbor --version "$HARBOR_CHART_VERSION" -f harbor/values.yaml --wait

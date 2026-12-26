@@ -16,4 +16,5 @@ set -x
 
 helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server
 helm repo update
-helm install metrics-server metrics-server/metrics-server --version "$METRICS_SERVER_CHART_VERSION" --set args="{--kubelet-insecure-tls}" -n kube-system
+# "upgrade --install" makes the script safe to run again.
+helm upgrade --install metrics-server metrics-server/metrics-server --version "$METRICS_SERVER_CHART_VERSION" --set args="{--kubelet-insecure-tls}" -n kube-system

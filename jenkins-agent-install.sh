@@ -20,5 +20,7 @@ if [ -n "${JENKINS_AGENT_URL:-}" ]; then
   EXTRA_ARGS+=(--set-string "agent.jenkinsUrl=${JENKINS_AGENT_URL}")
 fi
 
-echo "+ helm install jenkins-agent jenkins-agent-helm"
-helm install jenkins-agent -f jenkins-agent-helm/custom-values.yaml jenkins-agent-helm --wait ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+# "upgrade --install" makes the script safe to run again, for example with
+# a new secret.
+echo "+ helm upgrade --install jenkins-agent jenkins-agent-helm"
+helm upgrade --install jenkins-agent jenkins-agent-helm -f jenkins-agent-helm/custom-values.yaml --wait ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}

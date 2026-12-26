@@ -39,18 +39,23 @@ jobs:
         # with a slash however controller.prefix is written.
         shell: bash
         run: |
-          for prefix in /ci /ci/ ci ci/; do
+          for prefix in /ci /ci/ ci ci/ //ci ci// " /ci "; do
             out=$(helm template test jenkins-helm --set-string "controller.prefix=$prefix")
             grep -qx '      - path: /ci' <<<"$out"
             grep -qx '          value: "--prefix=/ci"' <<<"$out"
             [ "$(grep -cx '            path: /ci/login' <<<"$out")" -eq 2 ]
           done
-          for prefix in "" /; do
+          for prefix in "" / //; do
             out=$(helm template test jenkins-helm --set-string "controller.prefix=$prefix")
             grep -qx '      - path: /' <<<"$out"
             grep -qx '          value: ""' <<<"$out"
             [ "$(grep -cx '            path: /login' <<<"$out")" -eq 2 ]
           done
+          # JENKINS_OPTS is split at spaces: such a prefix must be refused.
+          if helm template test jenkins-helm --set-string "controller.prefix=my ci" > /dev/null 2>&1; then
+            echo "a prefix with a space in it was rendered" >&2
+            exit 1
+          fi
       - name: Install kubeconform
         env:
           # Pinned release and the checksum of its linux-amd64 archive.

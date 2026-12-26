@@ -8,14 +8,17 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
-URL prefix Jenkins is served under, with a leading and without a trailing
-slash, whichever way the value is written ("jenkins", "/jenkins/"); empty
-when Jenkins is served at the root ("" or "/").
+URL prefix Jenkins is served under, with one leading and no trailing slash,
+whichever way the value is written ("jenkins", "/jenkins/", "//jenkins");
+empty when Jenkins is served at the root ("" or "/"). Jenkins takes the
+prefix from JENKINS_OPTS, which is split at spaces, so a prefix with
+whitespace in it is refused instead of rendered.
 */}}
 {{- define "jenkins.prefix" -}}
-{{- $prefix := .Values.controller.prefix | default "" | toString | trimSuffix "/" -}}
-{{- if and $prefix (not (hasPrefix "/" $prefix)) -}}
-{{- $prefix = printf "/%s" $prefix -}}
+{{- $prefix := .Values.controller.prefix | default "" | toString | trim -}}
+{{- $prefix = regexReplaceAll "/+" $prefix "/" | trimAll "/" -}}
+{{- if regexMatch "\\s" $prefix -}}
+{{- fail (printf "controller.prefix must not contain whitespace, got %q" (toString .Values.controller.prefix)) -}}
 {{- end -}}
-{{- $prefix -}}
+{{- with $prefix -}}/{{ . }}{{- end -}}
 {{- end }}

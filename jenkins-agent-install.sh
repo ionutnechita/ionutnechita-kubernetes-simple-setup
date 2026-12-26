@@ -23,19 +23,41 @@ AGENT_CHECK_SECONDS=$((10#$AGENT_CHECK_SECONDS))
 # The agent secret is specific to one Jenkins controller: copy it from the
 # agent's page in Jenkins (Manage Jenkins > Nodes). Set JENKINS_AGENT_SECRET
 # and/or JENKINS_AGENT_URL to override jenkins-agent-helm/custom-values.yaml
-# without editing it. Tracing stays off here so the secret is not echoed.
-EXTRA_ARGS=()
-if [ -n "${JENKINS_AGENT_SECRET:-}" ]; then
-  EXTRA_ARGS+=(--set-string "agent.secret=${JENKINS_AGENT_SECRET}")
-fi
-if [ -n "${JENKINS_AGENT_URL:-}" ]; then
-  EXTRA_ARGS+=(--set-string "agent.jenkinsUrl=${JENKINS_AGENT_URL}")
-fi
+# without editing it.
+
+# yaml_string VALUE - VALUE as a double-quoted YAML string.
+yaml_string() {
+  local value=$1
+  value=${value//\\/\\\\}
+  value=${value//\"/\\\"}
+  printf '"%s"' "$value"
+}
+
+# agent_overrides - a values document with the settings taken from the
+# environment.
+agent_overrides() {
+  if [ -z "${JENKINS_AGENT_SECRET:-}" ] && [ -z "${JENKINS_AGENT_URL:-}" ]; then
+    echo "{}"
+    return
+  fi
+  echo "agent:"
+  if [ -n "${JENKINS_AGENT_SECRET:-}" ]; then
+    echo "  secret: $(yaml_string "$JENKINS_AGENT_SECRET")"
+  fi
+  if [ -n "${JENKINS_AGENT_URL:-}" ]; then
+    echo "  jenkinsUrl: $(yaml_string "$JENKINS_AGENT_URL")"
+  fi
+}
 
 # "upgrade --install" makes the script safe to run again, for example with
-# a new secret.
+# a new secret. The overrides reach helm on its standard input ("-f -") and
+# not as --set arguments: a command line can be read by every user of the
+# machine (ps) while helm runs, and the secret must not appear there.
+# Tracing stays off so that it is not echoed either.
 echo "+ helm upgrade --install jenkins-agent jenkins-agent-helm"
-helm upgrade --install jenkins-agent jenkins-agent-helm -f jenkins-agent-helm/custom-values.yaml --wait ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+agent_overrides |
+  helm upgrade --install jenkins-agent jenkins-agent-helm \
+    -f jenkins-agent-helm/custom-values.yaml -f - --wait
 
 # The agent has no port or health file a probe could check, so the pod
 # counts as ready the moment its container starts and --wait above succeeds

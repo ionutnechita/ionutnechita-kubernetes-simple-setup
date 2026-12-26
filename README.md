@@ -107,7 +107,9 @@ it was created in. For a fresh Jenkins:
    ./jenkins-agent-install.sh
    ```
 
-Without these variables the values from `custom-values.yaml` are used. The
+The script hands both values to Helm on its standard input, so the secret
+does not show up in the process list. Without these variables the values
+from `custom-values.yaml` are used. The
 URL there is the in-cluster Service of the `jenkins` release in the `default`
 namespace, which is what `jenkins-install.sh` creates.
 
